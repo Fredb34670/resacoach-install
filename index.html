@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ResaCoach — Installation</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8fafc;
+      color: #1e293b;
+    }
+    main {
+      width: 100%;
+      max-width: 420px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+    .logo {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 16px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-size: 2rem;
+      font-weight: 700;
+    }
+    h1 { font-size: 1.5rem; margin: 0 0 8px; color: #2563eb; }
+    p { margin: 0 0 24px; color: #64748b; line-height: 1.5; }
+    .actions { display: flex; flex-direction: column; gap: 12px; }
+    a {
+      display: block;
+      padding: 14px 16px;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .primary { background: #2563eb; color: #ffffff; }
+    .secondary { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
+    .hint { margin: 20px 0 0; font-size: 0.8125rem; color: #94a3b8; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="logo">R</div>
+    <h1>ResaCoach</h1>
+    <p id="intro">Installez l’application puis ouvrez votre planning.</p>
+
+    <div class="actions">
+      <a id="download" class="primary" href="#" download="resacoach.apk" hidden>Télécharger l’application</a>
+      <a id="open" class="secondary" href="#" hidden>Ouvrir mon planning</a>
+    </div>
+
+    <p id="incomplete" class="hint" hidden>
+      Ce lien est incomplet. Scannez à nouveau le QR fourni par votre coach.
+    </p>
+    <p class="hint">
+      Sur Android, autorisez l’installation depuis cette source si votre téléphone le demande.
+    </p>
+  </main>
+
+  <script>
+    const params = new URLSearchParams(location.search)
+    const payload = params.get('d') || (location.hash.startsWith('#d=') ? decodeURIComponent(location.hash.slice(3)) : null)
+    const apkUrl = params.get('apk') || new URL('resacoach-latest.apk', location.href).toString()
+
+    const download = document.getElementById('download')
+    const open = document.getElementById('open')
+    const incomplete = document.getElementById('incomplete')
+
+    if (payload) {
+      download.href = apkUrl
+      open.href = 'resacoach://eleve?d=' + encodeURIComponent(payload)
+      download.hidden = false
+      open.hidden = false
+    } else {
+      document.getElementById('intro').hidden = true
+      incomplete.hidden = false
+    }
+  </script>
+</body>
+</html>
