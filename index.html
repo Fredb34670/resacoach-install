@@ -69,6 +69,12 @@
       <a id="open" class="secondary" href="#" hidden>Ouvrir mon planning</a>
     </div>
 
+    <p id="steps" class="hint" hidden>
+      1. Téléchargez l’application et installez-la.<br>
+      2. Revenez sur cette page et touchez « Ouvrir mon planning » :
+      votre téléphone sera associé au coach, puis vous créerez votre compte.
+    </p>
+
     <p id="incomplete" class="hint" hidden>
       Ce lien est incomplet. Scannez à nouveau le QR fourni par votre coach.
     </p>
@@ -91,6 +97,7 @@
       open.href = 'resacoach://eleve?d=' + encodeURIComponent(payload)
       download.hidden = false
       open.hidden = false
+      document.getElementById('steps').hidden = false
     } else {
       document.getElementById('intro').hidden = true
       incomplete.hidden = false
