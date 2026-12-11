@@ -1,0 +1,9 @@
+{
+  "name": "ResaCoach",
+  "short_name": "ResaCoach",
+  "start_url": "./",
+  "display": "browser",
+  "related_applications": [
+    { "platform": "play", "id": "fr.resacoach.mobile" }
+  ]
+}

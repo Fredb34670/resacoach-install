@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ResaCoach — Installation</title>
+  <link rel="manifest" href="./manifest.webmanifest">
   <style>
     :root { color-scheme: light; }
     * { box-sizing: border-box; }
@@ -42,19 +43,30 @@
       font-weight: 700;
     }
     h1 { font-size: 1.5rem; margin: 0 0 8px; color: #2563eb; }
+    h2 { font-size: 1.25rem; margin: 0 0 4px; color: #1e293b; }
     p { margin: 0 0 24px; color: #64748b; line-height: 1.5; }
-    .actions { display: flex; flex-direction: column; gap: 12px; }
-    a {
+    .badge {
+      display: inline-block;
+      background: #dcfce7;
+      color: #166534;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 0.8125rem;
+      margin-left: 8px;
+    }
+    #action {
       display: block;
+      width: 100%;
       padding: 14px 16px;
       border-radius: 8px;
       font-size: 1rem;
       font-weight: 600;
       text-decoration: none;
+      background: #2563eb;
+      color: #ffffff;
+      margin-bottom: 16px;
     }
-    .primary { background: #2563eb; color: #ffffff; }
-    .secondary { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
-    .hint { margin: 20px 0 0; font-size: 0.8125rem; color: #94a3b8; }
+    .hint { margin: 12px 0 0; font-size: 0.8125rem; color: #94a3b8; }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -62,46 +74,87 @@
   <main>
     <div class="logo">R</div>
     <h1>ResaCoach</h1>
-    <p id="intro">Installez l’application puis ouvrez votre planning.</p>
-
-    <div class="actions">
-      <a id="download" class="primary" href="#" download="resacoach.apk" hidden>Télécharger l’application</a>
-      <a id="open" class="secondary" href="#" hidden>Ouvrir le planning</a>
-    </div>
-
-    <p id="steps" class="hint" hidden>
-      1. Téléchargez l’application et installez-la.<br>
-      2. Revenez sur cette page et touchez « Ouvrir le planning » :
-      votre téléphone sera associé au coach, puis vous créerez votre compte.
-    </p>
-
-    <p id="incomplete" class="hint" hidden>
-      Ce lien est incomplet. Scannez à nouveau le QR fourni par votre coach.
-    </p>
-    <p class="hint">
-      Sur Android, autorisez l’installation depuis cette source si votre téléphone le demande.
-    </p>
+    <p id="progress" class="hint" hidden></p>
+    <h2 id="step-title"></h2>
+    <p id="step-subtitle"></p>
+    <span id="badge" class="badge" hidden></span>
+    <a id="action" class="primary" hidden></a>
+    <p id="hint" class="hint" hidden></p>
   </main>
 
-  <script>
+  <script type="module">
+    import { resolveInstallView, readRememberedStep, rememberDownload, detectInstalledApp } from './wizard.js'
+
     const params = new URLSearchParams(location.search)
     const payload = params.get('d') || (location.hash.startsWith('#d=') ? decodeURIComponent(location.hash.slice(3)) : null)
-    const apkUrl = params.get('apk') || new URL('resacoach-latest.apk', location.href).toString()
+    const apkUrl = params.get('apk') || 'resacoach-latest.apk'
 
-    const download = document.getElementById('download')
-    const open = document.getElementById('open')
-    const incomplete = document.getElementById('incomplete')
+    const progress = document.getElementById('progress')
+    const title = document.getElementById('step-title')
+    const subtitle = document.getElementById('step-subtitle')
+    const badge = document.getElementById('badge')
+    const action = document.getElementById('action')
+    const hint = document.getElementById('hint')
+    const main = document.querySelector('main')
 
-    if (payload) {
-      download.href = apkUrl
-      open.href = 'resacoach://eleve?d=' + encodeURIComponent(payload)
-      download.hidden = false
-      open.hidden = false
-      document.getElementById('steps').hidden = false
-    } else {
-      document.getElementById('intro').hidden = true
-      incomplete.hidden = false
+    const render = (view) => {
+      progress.textContent = view.progressLabel || ''
+      progress.hidden = !view.progressLabel
+
+      title.textContent = view.title || ''
+      subtitle.textContent = view.subtitle || ''
+
+      badge.textContent = view.badge || ''
+      badge.hidden = !view.badge
+
+      action.textContent = view.actionLabel || ''
+      action.href = view.actionHref || '#'
+      action.hidden = !view.actionHref
+
+      hint.textContent = view.hint || ''
+      hint.hidden = !view.hint
+
+      main.style.display = 'block'
     }
+
+    const run = async () => {
+      const storedStep = readRememberedStep(localStorage)
+      const installed = await detectInstalledApp(navigator, 1500)
+      const view = resolveInstallView({
+        hasPayload: !!payload,
+        rememberedStep: storedStep,
+        appInstalled: installed,
+        apkUrl,
+        payload: payload || '',
+      })
+
+      if (view.kind === 'incomplete') {
+        // Show incomplete message
+        title.textContent = view.title
+        subtitle.textContent = view.subtitle || ''
+        action.hidden = true
+        progress.hidden = true
+        badge.hidden = true
+        hint.hidden = true
+        return
+      }
+
+      render(view)
+    }
+
+    action?.addEventListener('click', (e) => {
+      if (action.dataset.rendered === 'true') return
+      if (action.textContent?.includes('Télécharger')) {
+        rememberDownload(localStorage)
+      }
+      action.dataset.rendered = 'true'
+    })
+
+    run().catch(() => {
+      // Silent fail, show step 1
+      const view = resolveInstallView({ hasPayload: !!payload, apkUrl, payload: payload || '' })
+      render(view)
+    })
   </script>
 </body>
 </html>
