@@ -66,6 +66,19 @@
       color: #ffffff;
       margin-bottom: 16px;
     }
+    .download-btn {
+      display: block;
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      text-decoration: none;
+      background: #f1f5f9;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      margin-bottom: 12px;
+    }
     .hint { margin: 12px 0 0; font-size: 0.8125rem; color: #94a3b8; }
     [hidden] { display: none !important; }
   </style>
@@ -78,6 +91,7 @@
     <h2 id="step-title"></h2>
     <p id="step-subtitle"></p>
     <span id="badge" class="badge" hidden></span>
+    <a id="download" class="download-btn" href="#"></a>
     <a id="action" class="primary" hidden></a>
     <p id="hint" class="hint" hidden></p>
   </main>
@@ -93,6 +107,7 @@
     const title = document.getElementById('step-title')
     const subtitle = document.getElementById('step-subtitle')
     const badge = document.getElementById('badge')
+    const download = document.getElementById('download')
     const action = document.getElementById('action')
     const hint = document.getElementById('hint')
     const main = document.querySelector('main')
@@ -113,6 +128,10 @@
 
       hint.textContent = view.hint || ''
       hint.hidden = !view.hint
+
+      download.textContent = view.downloadLabel || ''
+      download.href = view.downloadHref || '#'
+      download.style.display = view.downloadLabel ? 'block' : 'none'
 
       main.style.display = 'block'
     }
@@ -141,6 +160,10 @@
 
       render(view)
     }
+
+    download?.addEventListener('click', (e) => {
+      rememberDownload(localStorage)
+    })
 
     action?.addEventListener('click', (e) => {
       if (action.dataset.rendered === 'true') return
