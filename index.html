@@ -99,7 +99,7 @@
   </main>
 
   <script type="module">
-    import { resolveInstallView, readRememberedStep, rememberDownload, detectInstalledApp } from './wizard.js'
+    import { resolveInstallView, readRememberedStep, rememberStep, detectInstalledApp, detectMobileOS } from './wizard.js'
 
     const params = new URLSearchParams(location.search)
     const payload = params.get('d') || (location.hash.startsWith('#d=') ? decodeURIComponent(location.hash.slice(3)) : null)
@@ -139,16 +139,14 @@
       currentView = view
       showCopiedNote('')
 
-      progress.textContent = view.progressLabel || ''
-      progress.hidden = !view.progressLabel
-
       title.textContent = view.title || ''
       subtitle.textContent = view.subtitle || ''
-
       badge.textContent = view.badge || ''
       badge.hidden = !view.badge
 
+      // Bouton principal (le plus gros)
       setButton(action, { label: view.actionLabel, href: view.actionHref, kind: view.actionKind })
+      // Bouton secondaire
       setButton(action2, { label: view.secondaryLabel, href: view.secondaryHref, kind: view.secondaryKind })
 
       hint.textContent = view.hint || ''
@@ -159,8 +157,8 @@
 
     // Copie le code compact dans le presse-papiers : c'est LE mécanisme qui
     // survit à l'installation d'un APK (le ?d= est perdu, le presse-papiers non).
-    const copyCompactCode = async (kind) => {
-      if (kind !== 'download' || !currentView?.compactCode) return
+    const copyCompactCode = async () => {
+      if (!currentView?.compactCode) return
       try {
         await navigator.clipboard.writeText(currentView.compactCode)
         showCopiedNote('✓ Code d\'inscription copié — à l\'ouverture de l\'application, confirmez « Rejoindre le coach ».')
@@ -181,12 +179,10 @@
       })
 
       if (view.kind === 'incomplete') {
-        // Show incomplete message
         title.textContent = view.title
         subtitle.textContent = view.subtitle || ''
         action.hidden = true
         action2.hidden = true
-        progress.hidden = true
         badge.hidden = true
         hint.hidden = true
         return
@@ -195,12 +191,13 @@
       render(view)
     }
 
-    const onButtonClick = (el) => (e) => {
+    const onButtonClick = (el) => () => {
       const kind = el.dataset.kind
       if (kind === 'download') {
-        rememberDownload(localStorage)
+        // Le téléchargement débloque l'étape 2 (installation).
+        rememberStep(localStorage, 2)
+        copyCompactCode()
       }
-      copyCompactCode(kind)
     }
 
     action?.addEventListener('click', onButtonClick(action))

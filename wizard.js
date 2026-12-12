@@ -1,39 +1,46 @@
 /**
  * États et logique d'installation pour ResaCoach.
  * Module pur, testable sans DOM, sans navigateur.
- * Version statique (pas de side effects hors storage).
  */
 
 export const INSTALL_STEP_KEY = 'resa:install-step'
 
-const STEP1_TITLE = 'Étape 1 sur 2 · Installez l\'application'
-const STEP1_SUBTITLE = 'Téléchargez le fichier ci-dessous, puis acceptez l\'installation si Android vous le demande.'
-const STEP1_HINT = 'Au téléchargement, le code d\'inscription de votre coach est copié sur votre téléphone. À l\'ouverture de l\'application, confirmez simplement « Rejoindre le coach ».'
-const STEP1_PROGRESS = 'Étape 1 sur 2'
-const STEP2_TITLE = 'Étape 2 sur 2 · Ouvrez l\'application'
-const STEP2_SUBTITLE = 'L\'application détecte le code de votre coach : confirmez « Rejoindre le coach » à l\'ouverture.'
-const STEP2_DOWNLOADED_TITLE_DETECTED = 'Bon retour ! Ouvrez l\'application'
-const STEP2_DOWNLOADED_BADGE = '✓ Application téléchargée'
-const STEP2_DOWNLOADED_HINT = 'Rien ne se passe ? Attendez la fin de l\'installation, puis touchez à nouveau le bouton. Vous pouvez aussi ouvrir ResaCoach depuis votre écran d\'accueil.'
-const STEP2_REMEMBERED_SUBTITLE = 'Elle s\'ouvre avec les informations de votre coach déjà remplies. Il ne vous reste qu\'à confirmer « Rejoindre le coach ».'
+// Copies courtes, public adulte.
+const STEP1_TITLE = 'Étape 1 · Télécharger'
+const STEP1_SUBTITLE = 'Téléchargez le fichier APK, puis installez-le (Android vous demandera d\'autoriser cette source).'
+const STEP1_ACTION = '1 · Télécharger l\'application (APK)'
+const STEP1_HINT = 'Le code de votre coach est copié au clic : il servira à l\'ouverture de l\'application.'
+
+const STEP2_TITLE = 'Étape 2 · Installer'
+const STEP2_SUBTITLE = 'Le fichier est téléchargé mais pas encore installé. Ouvrez-le depuis vos téléchargements ou vos notifications pour lancer l\'installation.'
+const STEP2_ACTION = '2 · J\'ai installé l\'application — l\'ouvrir'
+const STEP2_HINT = 'Fichier introuvable ? Re-téléchargez-le, puis acceptez l\'ouverture du fichier à la fin du téléchargement.'
+
+const STEP3_TITLE = 'Étape 3 · Rejoindre votre coach'
+const STEP3_SUBTITLE = 'L\'application est installée. Ouvrez-la : elle vous proposera de confirmer l\'association à votre coach.'
+const STEP3_ACTION = '3 · Ouvrir l\'application'
+const STEP3_BADGE = '✓ Application installée'
+const STEP2_BADGE = '✓ Fichier téléchargé'
+
+const IOS_TITLE = 'Indisponible sur iPhone'
+const IOS_SUBTITLE = 'ResaCoach est une application Android. Sur iPhone, elle ne peut pas être installée pour le moment.'
+
 const INCOMPLETE_TITLE = 'Lien incomplet'
-const INCOMPLETE_SUBTITLE = 'Ce lien est incomplet. Scannez à nouveau le QR fourni par votre coach, ou demandez-lui le lien d\'inscription.'
+const INCOMPLETE_SUBTITLE = 'Ce lien est incomplet. Demandez à votre coach de vous renvoyer son lien d\'inscription.'
 
 export function readRememberedStep(storage) {
   try {
     const val = storage.getItem(INSTALL_STEP_KEY)
-    return val === '2' ? 2 : 1
+    return val ? parseInt(val, 10) : 1
   } catch {
     return 1
   }
 }
 
-export function rememberDownload(storage) {
+export function rememberStep(storage, step) {
   try {
-    storage.setItem(INSTALL_STEP_KEY, '2')
-  } catch {
-    // silently ignore storage errors
-  }
+    storage.setItem(INSTALL_STEP_KEY, String(step))
+  } catch {}
 }
 
 /**
@@ -45,123 +52,109 @@ export function toCompactCode(raw) {
   const text = String(raw ?? '').trim()
   if (!text) return null
   if (text.startsWith('rc1.')) return text
-  let payload
   try {
-    payload = JSON.parse(text)
+    const payload = JSON.parse(text)
+    if (!payload?.p || !payload?.e) return null
+    let b64Name = ''
+    if (payload.n) {
+      b64Name = btoa(unescape(encodeURIComponent(String(payload.n))))
+        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    }
+    return `rc1.${payload.p}.${payload.e}.${b64Name}`
   } catch {
     return null
   }
-  if (!payload || !payload.p || !payload.e) return null
-  let b64Name = ''
-  if (payload.n) {
-    try {
-      b64Name = btoa(unescape(encodeURIComponent(String(payload.n))))
-        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-    } catch {
-      b64Name = ''
-    }
-  }
-  return `rc1.${payload.p}.${payload.e}.${b64Name}`
 }
 
-export function resolveInstallView({ hasPayload, rememberedStep = 1, appInstalled = false, apkUrl = '', payload = '' }) {
+/** 'android' | 'ios' | 'unknown' — détection par user agent, pure et testable. */
+export function detectMobileOS(navigatorRef) {
+  const ua = String(navigatorRef?.userAgent || '')
+  if (/iPhone|iPad|iOS/i.test(ua) && !/Android/i.test(ua)) return 'ios'
+  if (/Android/i.test(ua)) return 'android'
+  return 'unknown'
+}
+
+export function resolveInstallView({ hasPayload, rememberedStep = 1, appInstalled = false, mobileOS = 'unknown', apkUrl = '', payload = '' }) {
   const compact = hasPayload ? toCompactCode(payload) : null
 
   if (!hasPayload) {
+    return { kind: 'incomplete', title: INCOMPLETE_TITLE, subtitle: INCOMPLETE_SUBTITLE }
+  }
+
+  // Sur iPhone : pas d'installation possible, message clair, aucun bouton de téléchargement.
+  if (mobileOS === 'ios') {
     return {
-      kind: 'incomplete',
-      step: 0,
-      title: INCOMPLETE_TITLE,
-      subtitle: INCOMPLETE_SUBTITLE,
-      actionLabel: null,
-      actionHref: null,
-      actionKind: null,
-      secondaryLabel: null,
-      secondaryHref: null,
-      secondaryKind: null,
-      hint: null,
-      progressLabel: null,
-      badge: null,
-      compactCode: null,
+      kind: 'ios',
+      title: IOS_TITLE,
+      subtitle: IOS_SUBTITLE,
     }
   }
 
-  // When app is detected via getInstalledRelatedApps, the step is 2 (download completed)
-  // and we show a special "return" message
+  // ÉTAT 3 : app détectée sur le téléphone par le système → le deep link fonctionne.
   if (appInstalled) {
     return {
       kind: 'step',
-      step: 2,
-      title: STEP2_DOWNLOADED_TITLE_DETECTED,
-      subtitle: STEP2_REMEMBERED_SUBTITLE,
-      actionLabel: '2 · Ouvrir l\'application',
+      step: 3,
+      title: STEP3_TITLE,
+      subtitle: STEP3_SUBTITLE,
+      actionLabel: STEP3_ACTION,
       actionHref: `resacoach://eleve?d=${encodeURIComponent(payload)}`,
       actionKind: 'open',
-      secondaryLabel: 'Re-télécharger l\'application (APK)',
+      secondaryLabel: 'Télécharger à nouveau (APK)',
       secondaryHref: apkUrl,
       secondaryKind: 'download',
-      hint: STEP2_DOWNLOADED_HINT,
-      progressLabel: 'Étape 2 sur 2',
-      badge: '✓ Application installée',
-      compactCode: compact,
+      badge: STEP3_BADGE,
+      hint: null,
+      compactCode: compact
     }
   }
 
-  const step = rememberedStep
-
-  // Step 1: download (action principale = télécharger ; ouvrir = secondaire)
-  if (step === 1) {
+  // ÉTAT 2 : téléchargement déjà cliqué → l'enjeu est l'INSTALLATION.
+  if (rememberedStep >= 2) {
     return {
       kind: 'step',
-      step: 1,
-      title: STEP1_TITLE,
-      subtitle: STEP1_SUBTITLE,
-      actionLabel: '1 · Télécharger l\'application (APK)',
-      actionHref: apkUrl,
-      actionKind: 'download',
-      secondaryLabel: 'J\'ai déjà installé l\'application — l\'ouvrir',
-      secondaryHref: `resacoach://eleve?d=${encodeURIComponent(payload)}`,
-      secondaryKind: 'open',
-      hint: STEP1_HINT,
-      progressLabel: STEP1_PROGRESS,
-      badge: null,
-      compactCode: compact,
+      step: 2,
+      title: STEP2_TITLE,
+      subtitle: STEP2_SUBTITLE,
+      actionLabel: STEP2_ACTION,
+      actionHref: `resacoach://eleve?d=${encodeURIComponent(payload)}`,
+      actionKind: 'open',
+      secondaryLabel: 'Re-télécharger l\'APK',
+      secondaryHref: apkUrl,
+      secondaryKind: 'download',
+      badge: STEP2_BADGE,
+      hint: STEP2_HINT,
+      compactCode: compact
     }
   }
 
-  // Step 2: already downloaded (appInstalled = false, step === 2)
-  // L'app est probablement installée : action principale = ouvrir ; télécharger = secours.
+  // ÉTAT 1 : premier passage → télécharger (action principale).
   return {
     kind: 'step',
-    step: 2,
-    title: STEP2_TITLE,
-    subtitle: STEP2_SUBTITLE,
-    actionLabel: '2 · Ouvrir l\'application',
-    actionHref: `resacoach://eleve?d=${encodeURIComponent(payload)}`,
-    actionKind: 'open',
-    secondaryLabel: 'Re-télécharger l\'application (APK)',
-    secondaryHref: apkUrl,
-    secondaryKind: 'download',
-    hint: 'Si rien ne s\'ouvre, lancez ResaCoach depuis votre écran d\'accueil, puis collez le code reçu de votre coach.',
-    progressLabel: 'Étape 2 sur 2',
-    badge: STEP2_DOWNLOADED_BADGE,
-    compactCode: compact,
+    step: 1,
+    title: STEP1_TITLE,
+    subtitle: STEP1_SUBTITLE,
+    actionLabel: STEP1_ACTION,
+    actionHref: apkUrl,
+    actionKind: 'download',
+    secondaryLabel: 'J\'ai déjà l\'application',
+    secondaryHref: `resacoach://eleve?d=${encodeURIComponent(payload)}`,
+    secondaryKind: 'open',
+    badge: null,
+    hint: STEP1_HINT,
+    compactCode: compact
   }
 }
-
-const STEP2_DOWNLOADED_SUBTITLE = 'Elle s\'ouvre avec les informations de votre coach déjà remplies. Il ne vous reste qu\'à créer votre compte.'
 
 export async function detectInstalledApp(navigatorRef, timeoutMs = 1500) {
   if (typeof navigatorRef?.getInstalledRelatedApps !== 'function') {
     return false
   }
-
   try {
     const result = await Promise.race([
       navigatorRef.getInstalledRelatedApps(),
       new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), timeoutMs)),
     ])
-
     if (Array.isArray(result)) {
       return result.some(app => app.id === 'fr.resacoach.mobile')
     }
