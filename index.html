@@ -64,22 +64,24 @@
       text-decoration: none;
       background: #2563eb;
       color: #ffffff;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
     }
-    .download-btn {
+    #action2 {
       display: block;
       width: 100%;
-      padding: 12px 16px;
+      padding: 10px 14px;
       border-radius: 8px;
       font-size: 0.875rem;
       font-weight: 500;
       text-decoration: none;
-      background: #f1f5f9;
-      color: #475569;
+      background: #ffffff;
+      color: #1d4ed8;
       border: 1px solid #cbd5e1;
       margin-bottom: 12px;
+      text-align: center;
     }
     .hint { margin: 12px 0 0; font-size: 0.8125rem; color: #94a3b8; }
+    .copied-note { margin: 0 0 12px; font-size: 0.875rem; color: #16a34a; font-weight: 600; }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -91,8 +93,8 @@
     <h2 id="step-title"></h2>
     <p id="step-subtitle"></p>
     <span id="badge" class="badge" hidden></span>
-    <a id="download" class="download-btn" href="#"></a>
     <a id="action" class="primary" hidden></a>
+    <a id="action2" hidden></a>
     <p id="hint" class="hint" hidden></p>
   </main>
 
@@ -107,12 +109,36 @@
     const title = document.getElementById('step-title')
     const subtitle = document.getElementById('step-subtitle')
     const badge = document.getElementById('badge')
-    const download = document.getElementById('download')
     const action = document.getElementById('action')
+    const action2 = document.getElementById('action2')
     const hint = document.getElementById('hint')
     const main = document.querySelector('main')
 
+    let currentView = null
+
+    const copiedNote = document.createElement('p')
+    copiedNote.className = 'copied-note'
+    copiedNote.hidden = true
+    main.insertBefore(copiedNote, hint)
+
+    const showCopiedNote = (text) => {
+      if (!text) { copiedNote.hidden = true; return }
+      copiedNote.textContent = text
+      copiedNote.hidden = false
+    }
+
+    const setButton = (el, { label, href, kind }) => {
+      if (!href || !label) { el.hidden = true; return }
+      el.textContent = label
+      el.href = href
+      el.dataset.kind = kind || ''
+      el.hidden = false
+    }
+
     const render = (view) => {
+      currentView = view
+      showCopiedNote('')
+
       progress.textContent = view.progressLabel || ''
       progress.hidden = !view.progressLabel
 
@@ -122,18 +148,25 @@
       badge.textContent = view.badge || ''
       badge.hidden = !view.badge
 
-      action.textContent = view.actionLabel || ''
-      action.href = view.actionHref || '#'
-      action.hidden = !view.actionHref
+      setButton(action, { label: view.actionLabel, href: view.actionHref, kind: view.actionKind })
+      setButton(action2, { label: view.secondaryLabel, href: view.secondaryHref, kind: view.secondaryKind })
 
       hint.textContent = view.hint || ''
       hint.hidden = !view.hint
 
-      download.textContent = view.downloadLabel || ''
-      download.href = view.downloadHref || '#'
-      download.style.display = view.downloadLabel ? 'block' : 'none'
-
       main.style.display = 'block'
+    }
+
+    // Copie le code compact dans le presse-papiers : c'est LE mécanisme qui
+    // survit à l'installation d'un APK (le ?d= est perdu, le presse-papiers non).
+    const copyCompactCode = async (kind) => {
+      if (kind !== 'download' || !currentView?.compactCode) return
+      try {
+        await navigator.clipboard.writeText(currentView.compactCode)
+        showCopiedNote('✓ Code d\'inscription copié — à l\'ouverture de l\'application, confirmez « Rejoindre le coach ».')
+      } catch {
+        showCopiedNote('Impossible de copier le code automatiquement : recopiez-le depuis votre coach (écran « Code d\'inscription »).')
+      }
     }
 
     const run = async () => {
@@ -152,6 +185,7 @@
         title.textContent = view.title
         subtitle.textContent = view.subtitle || ''
         action.hidden = true
+        action2.hidden = true
         progress.hidden = true
         badge.hidden = true
         hint.hidden = true
@@ -161,17 +195,16 @@
       render(view)
     }
 
-    download?.addEventListener('click', (e) => {
-      rememberDownload(localStorage)
-    })
-
-    action?.addEventListener('click', (e) => {
-      if (action.dataset.rendered === 'true') return
-      if (action.textContent?.includes('Télécharger')) {
+    const onButtonClick = (el) => (e) => {
+      const kind = el.dataset.kind
+      if (kind === 'download') {
         rememberDownload(localStorage)
       }
-      action.dataset.rendered = 'true'
-    })
+      copyCompactCode(kind)
+    }
+
+    action?.addEventListener('click', onButtonClick(action))
+    action2?.addEventListener('click', onButtonClick(action2))
 
     run().catch(() => {
       // Silent fail, show step 1
