@@ -106,38 +106,29 @@
     <h2>Installation de l'application</h2>
 
     <p style="color: #64748b; font-size: 0.95rem; margin-bottom: 1.5rem;">
-      Suivez les étapes ci-dessous pour rejoindre le planning de votre coach.
+      Suivez ces 3 étapes pour rejoindre le planning de votre coach.
     </p>
 
     <div class="step">
       <div class="step-number">1</div>
-      <div class="step-text"><strong>Collez le code</strong> reçu de votre coach ci-dessous</div>
+      <div class="step-text"><strong>Téléchargez</strong> l'application (le code est copié automatiquement)</div>
     </div>
 
-    <input
-      id="compact-input"
-      type="text"
-      placeholder="rc1.xxxxx..."
-      readOnly
-    />
-
-    <button
-      id="btn-copy-code"
-      class="btn btn-blue"
-      style="margin-bottom: 8px;"
-    >
-      Copier le code
+    <button id="btn-download" class="btn btn-blue" style="margin-bottom: 8px; cursor: pointer;">
+      Télécharger l'application (APK)
     </button>
+    <p id="download-hint" style="font-size: 0.8rem; color: #16a34a; margin-top: -4px; margin-bottom: 12px; font-weight: 500; display: none;">
+      ✓ Code copié ! Le téléchargement a démarré.
+    </p>
 
-    <p id="copied-note">✓ Code copié ! Collez-le dans l'application.</p>
-
-    <a id="btn-download" class="btn btn-blue" style="margin-bottom: 8px;">
-      2 · Télécharger l'application (APK)
-    </a>
+    <div class="step">
+      <div class="step-number">2</div>
+      <div class="step-text"><strong>Installez</strong> l'application (ouvrez le fichier téléchargé)</div>
+    </div>
 
     <div class="step">
       <div class="step-number">3</div>
-      <div class="step-text"><strong>Ouvrez l'app</strong> et collez le code dans l'écran d'accueil.</div>
+      <div class="step-text"><strong>Ouvrez l'app</strong> : elle se connecte automatiquement à votre coach</div>
     </div>
   </main>
 
@@ -166,34 +157,23 @@
     const apkUrl = params.get('apk') || 'resacoach-latest.apk'
     const compactCode = toCompactCode(payload) || ''
 
-    const btnCopy = document.getElementById('btn-copy-code')
     const btnDownload = document.getElementById('btn-download')
-    const input = document.getElementById('compact-input')
-    const copiedNote = document.getElementById('copied-note')
+    const downloadHint = document.getElementById('download-hint')
 
-    if (input) input.value = compactCode
-
-    // Afficher/cacher le bouton de téléchargement selon qu'il y a un code
     if (btnDownload && !compactCode) {
       btnDownload.style.display = 'none'
     }
 
-    if (btnCopy) {
-      btnCopy.addEventListener('click', async () => {
+    if (btnDownload) {
+      btnDownload.addEventListener('click', async () => {
         if (compactCode) {
           try {
             await navigator.clipboard.writeText(compactCode)
-            if (copiedNote) {
-              copiedNote.style.display = 'block'
-              setTimeout(() => { copiedNote.style.display = 'none' }, 2000)
-            }
+            if (downloadHint) downloadHint.style.display = 'block'
           } catch {}
         }
+        window.location.href = apkUrl
       })
-    }
-
-    if (btnDownload) {
-      btnDownload.href = apkUrl
     }
   </script>
 </body>
