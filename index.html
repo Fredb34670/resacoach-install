@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ResaCoach — Installation</title>
-  <link rel="manifest" href="./manifest.webmanifest">
   <style>
     :root { color-scheme: light; }
     * { box-sizing: border-box; }
@@ -43,9 +42,30 @@
       font-weight: 700;
     }
     h1 { font-size: 1.5rem; margin: 0 0 8px; color: #2563eb; }
-    h2 { font-size: 1.25rem; margin: 0 0 8px; color: #1e293b; }
-    p { margin: 0 0 20px; color: #64748b; line-height: 1.5; font-size: 0.95rem; }
-    
+    h2 { font-size: 1.25rem; margin: 0 0 16px; color: #1e293b; }
+    .step {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 12px 0;
+    }
+    .step-number {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: #2563eb;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      margin-right: 12px;
+    }
+    .step-text {
+      font-size: 0.95rem;
+      color: #334155;
+      text-align: left;
+    }
     .btn {
       display: block;
       width: 100%;
@@ -54,76 +74,127 @@
       font-size: 1rem;
       font-weight: 600;
       text-decoration: none;
-      margin-bottom: 12px;
+      margin: 16px 0;
       cursor: pointer;
       border: none;
-      transition: all 0.2s;
     }
     .btn-blue { background: #2563eb; color: #ffffff; }
-    .btn-green { background: #16a34a; color: #ffffff; }
-    .btn-outline { background: #ffffff; color: #1d4ed8; border: 1px solid #cbd5e1; }
-    
-    .hint { margin: 12px 0 0; font-size: 0.8125rem; color: #94a3b8; }
-    .step-label { font-size: 0.75rem; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px; display: block; }
-    [hidden] { display: none !important; }
+    .copied-note {
+      margin: 8px 0 12px;
+      font-size: 0.85rem;
+      color: #16a34a;
+      font-weight: 600;
+      display: none;
+    }
+    #compact-input {
+      width: 100%;
+      padding: 0.75rem;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 0.95rem;
+      font-family: monospace;
+      text-align: center;
+      margin-bottom: 12px;
+      background-color: #f8fafc;
+    }
   </style>
 </head>
 <body>
   <main>
     <div class="logo">R</div>
     <h1>ResaCoach</h1>
-    
-    <div id="view-download">
-      <span class="step-label">Étape 1</span>
-      <h2>Téléchargez l'application</h2>
-      <p>Rejoignez le planning de votre coach en installant l'application.</p>
-      <a id="btn-download" class="btn btn-blue">1 · Télécharger l'application</a>
-      <p class="hint">Le code de votre coach sera copié au clic.</p>
+    <h2>Installation de l'application</h2>
+
+    <p style="color: #64748b; font-size: 0.95rem; margin-bottom: 1.5rem;">
+      Suivez les étapes ci-dessous pour rejoindre le planning de votre coach.
+    </p>
+
+    <div class="step">
+      <div class="step-number">1</div>
+      <div class="step-text"><strong>Collez le code</strong> reçu de votre coach ci-dessous</div>
     </div>
 
-    <div id="view-install" hidden>
-      <span class="step-label">Étape 2</span>
-      <h2>Installez l'application</h2>
-      <button id="btn-downloaded" class="btn btn-green">✓ Fichier téléchargé</button>
-      <p>Touchez le fichier dans vos <b>notifications</b> (ou vos Téléchargements) pour lancer l'installation.</p>
-      <button id="btn-help-install" class="btn btn-blue">2 · Comment installer ?</button>
-      <a href="/" id="btn-retry" class="hint" style="display:block; text-decoration:underline;">Re-télécharger le fichier APK</a>
+    <input
+      id="compact-input"
+      type="text"
+      placeholder="rc1.xxxxx..."
+      readOnly
+    />
+
+    <button
+      id="btn-copy-code"
+      class="btn btn-blue"
+      style="margin-bottom: 8px;"
+    >
+      Copier le code
+    </button>
+
+    <p id="copied-note">✓ Code copié ! Collez-le dans l'application.</p>
+
+    <a id="btn-download" class="btn btn-blue" style="margin-bottom: 8px;">
+      2 · Télécharger l'application (APK)
+    </a>
+
+    <div class="step">
+      <div class="step-number">3</div>
+      <div class="step-text"><strong>Ouvrez l'app</strong> et collez le code dans l'écran d'accueil.</div>
     </div>
   </main>
 
   <script type="module">
-    import { toCompactCode } from './wizard.js'
+    // Fonction inline pour éviter les problèmes d'import
+    function toCompactCode(raw) {
+      const text = (raw || '').trim()
+      if (!text) return null
+      if (text.startsWith('rc1.')) return text
+      try {
+        const payload = JSON.parse(text)
+        if (!payload?.p || !payload?.e) return null
+        let b64Name = ''
+        if (payload.n) {
+          b64Name = btoa(unescape(encodeURIComponent(String(payload.n))))
+            .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+        }
+        return `rc1.${payload.p}.${payload.e}.${b64Name}`
+      } catch {
+        return null
+      }
+    }
 
     const params = new URLSearchParams(location.search)
     const payload = params.get('d') || (location.hash.startsWith('#d=') ? decodeURIComponent(location.hash.slice(3)) : null)
     const apkUrl = params.get('apk') || 'resacoach-latest.apk'
-    const compactCode = toCompactCode(payload)
+    const compactCode = toCompactCode(payload) || ''
 
-    const vDownload = document.getElementById('view-download')
-    const vInstall = document.getElementById('view-install')
+    const btnCopy = document.getElementById('btn-copy-code')
     const btnDownload = document.getElementById('btn-download')
-    const btnHelp = document.getElementById('btn-help-install')
-    const btnRetry = document.getElementById('btn-retry')
+    const input = document.getElementById('compact-input')
+    const copiedNote = document.getElementById('copied-note')
 
-    btnDownload.href = apkUrl
-    btnRetry.href = apkUrl
+    if (input) input.value = compactCode
 
-    btnDownload.addEventListener('click', async () => {
-      // 1. Copier le code
-      if (compactCode) {
-        try { await navigator.clipboard.writeText(compactCode) } catch(e) {}
-      }
-      
-      // 2. Basculer l'affichage
-      setTimeout(() => {
-        vDownload.hidden = true
-        vInstall.hidden = false
-      }, 500)
-    })
+    // Afficher/cacher le bouton de téléchargement selon qu'il y a un code
+    if (btnDownload && !compactCode) {
+      btnDownload.style.display = 'none'
+    }
 
-    btnHelp.addEventListener('click', () => {
-      alert("Pour installer l'application :\n\n1. Balayez le haut de votre écran vers le bas pour voir vos notifications.\n2. Touchez le fichier 'resacoach-latest.apk'.\n3. Si Android vous le demande, autorisez l'installation depuis cette source.");
-    })
+    if (btnCopy) {
+      btnCopy.addEventListener('click', async () => {
+        if (compactCode) {
+          try {
+            await navigator.clipboard.writeText(compactCode)
+            if (copiedNote) {
+              copiedNote.style.display = 'block'
+              setTimeout(() => { copiedNote.style.display = 'none' }, 2000)
+            }
+          } catch {}
+        }
+      })
+    }
+
+    if (btnDownload) {
+      btnDownload.href = apkUrl
+    }
   </script>
 </body>
 </html>
